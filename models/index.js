@@ -1,16 +1,23 @@
+const path = require('path')
+const { Umzug, SequelizeStorage } = require('umzug')
 const Blog = require('./blog')
 const User = require('./user')
+const { sequelize } = require('../util/db')
 
 User.hasMany(Blog)
 Blog.belongsTo(User)
 
-const syncModels = async () => {
-  await User.sync({ alter: true })
-  await Blog.sync({ alter: true })
-}
+const umzug = new Umzug({
+  migrations: {
+    glob: ['migrations/*.js', { cwd: path.resolve(__dirname, '..') }],
+  },
+  context: sequelize.getQueryInterface(),
+  storage: new SequelizeStorage({ sequelize }),
+  logger: console,
+})
 
 module.exports = {
   Blog,
   User,
-  syncModels,
+  runMigrations: () => umzug.up(),
 }
