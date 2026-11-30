@@ -58,7 +58,12 @@ blogsRouter.get('/', async (req, res, next) => {
     const search = req.query.search
     const where =
       typeof search === 'string' && search.length > 0
-        ? { title: { [Op.iLike]: `%${search}%` } }
+        ? {
+            [Op.or]: [
+              { title: { [Op.iLike]: `%${search}%` } },
+              { author: { [Op.iLike]: `%${search}%` } },
+            ],
+          }
         : undefined
     const blogs = await Blog.findAll({
       ...(where ? { where } : {}),
