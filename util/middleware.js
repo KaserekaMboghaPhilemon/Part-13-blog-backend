@@ -13,6 +13,19 @@ const validationDatabaseCodes = new Set([
   '23514',
 ])
 
+const getValidationMessages = (error) => {
+  const messages = (Array.isArray(error.errors) ? error.errors : [])
+    .map((item) => {
+      if (item.path === 'username' && item.validatorKey === 'isEmail') {
+        return 'username must be a valid email address'
+      }
+      return item.message
+    })
+    .filter(Boolean)
+
+  return messages.length > 0 ? messages : ['Invalid input data']
+}
+
 const errorHandler = (error, req, res, next) => {
   if (res.headersSent) {
     return next(error)
@@ -30,8 +43,10 @@ const errorHandler = (error, req, res, next) => {
   }
 
   if (error.status === 400 || isValidationError) {
-    const message = error.status === 400 ? error.message : 'Invalid input data'
-    return res.status(400).json({ error: message })
+    if (isValidationError) {
+      return res.status(400).json({ error: getValidationMessages(error) })
+    }
+    return res.status(400).json({ error: error.message })
   }
 
   console.error('Unhandled request error:', error.name || 'Error')
