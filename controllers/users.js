@@ -1,11 +1,16 @@
 const { Router } = require('express')
-const { User } = require('../models')
+const { Blog, User } = require('../models')
 
 const usersRouter = Router()
 
 usersRouter.get('/', async (req, res, next) => {
   try {
-    const users = await User.findAll()
+    const users = await User.findAll({
+      include: {
+        model: Blog,
+        attributes: { exclude: ['userId'] },
+      },
+    })
     res.json(users)
   } catch (error) {
     next(error)
@@ -24,7 +29,12 @@ usersRouter.post('/', async (req, res, next) => {
 
 usersRouter.get('/:id', async (req, res, next) => {
   try {
-    const user = await User.findByPk(req.params.id)
+    const user = await User.findByPk(req.params.id, {
+      include: {
+        model: Blog,
+        attributes: { exclude: ['userId'] },
+      },
+    })
     if (!user) {
       const error = new Error('User not found')
       error.status = 404

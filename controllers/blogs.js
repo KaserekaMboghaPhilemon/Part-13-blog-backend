@@ -1,6 +1,6 @@
 const { Router } = require('express')
 const jwt = require('jsonwebtoken')
-const { Blog } = require('../models')
+const { Blog, User } = require('../models')
 const { SECRET } = require('../util/config')
 
 const blogsRouter = Router()
@@ -54,7 +54,12 @@ const blogFinder = async (req, res, next) => {
 
 blogsRouter.get('/', async (req, res, next) => {
   try {
-    const blogs = await Blog.findAll()
+    const blogs = await Blog.findAll({
+      include: {
+        model: User,
+        attributes: ['id', 'username', 'name'],
+      },
+    })
     res.json(blogs)
   } catch (error) {
     next(error)
