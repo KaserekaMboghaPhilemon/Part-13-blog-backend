@@ -1,0 +1,26 @@
+{
+  "name": "part-13-blog-backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://KaserekaMboghaPhilemon@github.com/KaserekaMboghaPhilemon/Part-13-blog-backend.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/KaserekaMboghaPhilemon/Part-13-blog-backend/issues"
+  },
+  "homepage": "https://github.com/KaserekaMboghaPhilemon/Part-13-blog-backend#readme",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "pg": "^8.23.1",
+    "sequelize": "^6.37.8"
+  }
+}
