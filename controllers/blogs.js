@@ -67,6 +67,7 @@ blogsRouter.get('/', async (req, res, next) => {
         : undefined
     const blogs = await Blog.findAll({
       ...(where ? { where } : {}),
+      order: [['likes', 'DESC']],
       include: {
         model: User,
         attributes: ['id', 'username', 'name'],
