@@ -30,7 +30,7 @@ const errorHandler = (error, req, res, next) => {
   }
 
   if (error.status === 400 || isValidationError) {
-    const message = error.status === 400 ? error.message : 'Invalid blog data'
+    const message = error.status === 400 ? error.message : 'Invalid input data'
     return res.status(400).json({ error: message })
   }
 

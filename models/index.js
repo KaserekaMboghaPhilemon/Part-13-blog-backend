@@ -1,11 +1,13 @@
 const Blog = require('./blog')
-const { sequelize } = require('../util/db')
+const User = require('./user')
 
 const syncModels = async () => {
-  await sequelize.sync()
+  await Blog.sync({ alter: true })
+  await User.sync({ alter: true })
 }
 
 module.exports = {
   Blog,
+  User,
   syncModels,
 }
