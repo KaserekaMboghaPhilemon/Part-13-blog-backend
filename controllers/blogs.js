@@ -33,6 +33,16 @@ blogsRouter.post('/', async (req, res, next) => {
   }
 })
 
+blogsRouter.put('/:id', blogFinder, async (req, res, next) => {
+  try {
+    req.blog.likes = req.body.likes
+    await req.blog.save()
+    res.json(req.blog)
+  } catch (error) {
+    next(error)
+  }
+})
+
 blogsRouter.delete('/:id', blogFinder, async (req, res, next) => {
   try {
     await req.blog.destroy()
