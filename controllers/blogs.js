@@ -4,10 +4,19 @@ const { Blog } = require('../models')
 const blogsRouter = Router()
 
 const blogFinder = async (req, res, next) => {
+  const id = Number(req.params.id)
+  if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id)) {
+    const error = new Error('Invalid blog id')
+    error.status = 400
+    return next(error)
+  }
+
   try {
-    req.blog = await Blog.findByPk(req.params.id)
+    req.blog = await Blog.findByPk(id)
     if (!req.blog) {
-      return res.status(404).end()
+      const error = new Error('Blog not found')
+      error.status = 404
+      return next(error)
     }
     next()
   } catch (error) {
