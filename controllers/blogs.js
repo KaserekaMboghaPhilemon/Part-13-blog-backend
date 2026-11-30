@@ -83,7 +83,13 @@ blogsRouter.put('/:id', blogFinder, async (req, res, next) => {
   }
 })
 
-blogsRouter.delete('/:id', blogFinder, async (req, res, next) => {
+blogsRouter.delete('/:id', tokenExtractor, blogFinder, async (req, res, next) => {
+  if (req.blog.userId !== req.decodedToken.id) {
+    return res
+      .status(403)
+      .json({ error: 'only the creator can delete this blog' })
+  }
+
   try {
     await req.blog.destroy()
     res.status(204).end()
