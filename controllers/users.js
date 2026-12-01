@@ -30,10 +30,20 @@ usersRouter.post('/', async (req, res, next) => {
 usersRouter.get('/:id', async (req, res, next) => {
   try {
     const user = await User.findByPk(req.params.id, {
-      include: {
-        model: Blog,
-        attributes: { exclude: ['userId'] },
-      },
+      include: [
+        {
+          model: Blog,
+          attributes: { exclude: ['userId'] },
+        },
+        {
+          model: Blog,
+          as: 'readings',
+          attributes: ['id', 'url', 'title', 'author', 'likes', 'year'],
+          through: {
+            attributes: ['id', 'read'],
+          },
+        },
+      ],
     })
     if (!user) {
       const error = new Error('User not found')

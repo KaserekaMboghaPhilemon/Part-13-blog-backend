@@ -48,9 +48,7 @@ const errorHandler = (error, req, res, next) => {
   const databaseCode =
     (error.original && error.original.code) ||
     (error.parent && error.parent.code)
-  const isDatabaseValidationError =
-    error.name === 'SequelizeDatabaseError' &&
-    validationDatabaseCodes.has(databaseCode)
+  const isDatabaseValidationError = validationDatabaseCodes.has(databaseCode)
   const isValidationError =
     validationErrorNames.has(error.name) || isDatabaseValidationError
 

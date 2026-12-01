@@ -61,6 +61,14 @@ const createBlog = async (token, values = {}) => {
   return { response, body: await response.json() }
 }
 
+const createReadingList = async (blogId, userId) => {
+  const response = await request('/api/readinglists', {
+    method: 'POST',
+    body: JSON.stringify({ blogId, userId }),
+  })
+  return { response, body: await response.json() }
+}
+
 beforeEach(resetDatabase)
 after(resetDatabase)
 
@@ -159,6 +167,76 @@ test('user listing includes owned blogs', async () => {
   const users = await response.json()
   assert.equal(users.length, 1)
   assert.equal(users[0].blogs.length, 1)
+})
+
+test('reading list creation validates references and defaults read to false', async () => {
+  const user = await createUser()
+  const { body: loginBody } = await login(user.username)
+  const { body: blog } = await createBlog(loginBody.token)
+
+  const created = await createReadingList(blog.id, user.id)
+  assert.equal(created.response.status, 201)
+  assert.equal(created.body.blogId, blog.id)
+  assert.equal(created.body.userId, user.id)
+  assert.equal(created.body.read, false)
+
+  const invalidCases = [
+    { body: {}, status: 400 },
+    { body: { blogId: blog.id, userId: 0 }, status: 400 },
+    { body: { blogId: '1', userId: user.id }, status: 400 },
+    { body: { blogId: blog.id, userId: 999999 }, status: 404 },
+    { body: { blogId: 999999, userId: user.id }, status: 404 },
+  ]
+
+  for (const { body, status } of invalidCases) {
+    const response = await request('/api/readinglists', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    })
+    assert.equal(response.status, status)
+    assert.ok((await response.json()).error)
+  }
+})
+
+test('user detail includes reading-list metadata on each reading', async () => {
+  const user = await createUser()
+  const { body: loginBody } = await login(user.username)
+  const { body: blog } = await createBlog(loginBody.token, {
+    author: 'Reading List Author',
+    title: 'Reading List Blog',
+    year: 2024,
+  })
+  const { body: readingList } = await createReadingList(blog.id, user.id)
+
+  const response = await request(`/api/users/${user.id}`)
+  assert.equal(response.status, 200)
+  const userDetail = await response.json()
+
+  assert.equal(userDetail.name, user.name)
+  assert.equal(userDetail.username, user.username)
+  assert.equal(userDetail.readings.length, 1)
+  assert.deepEqual(
+    {
+      id: userDetail.readings[0].id,
+      url: userDetail.readings[0].url,
+      title: userDetail.readings[0].title,
+      author: userDetail.readings[0].author,
+      likes: userDetail.readings[0].likes,
+      year: userDetail.readings[0].year,
+    },
+    {
+      id: blog.id,
+      url: blog.url,
+      title: blog.title,
+      author: blog.author,
+      likes: blog.likes,
+      year: blog.year,
+    }
+  )
+  assert.deepEqual(userDetail.readings[0].readingList, {
+    id: readingList.id,
+    read: false,
+  })
 })
 
 test('authors endpoint aggregates article counts and likes', async () => {
