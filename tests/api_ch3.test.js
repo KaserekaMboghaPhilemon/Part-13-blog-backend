@@ -210,12 +210,27 @@ test('reading list creation validates references and defaults read to false', as
 test('user detail includes reading-list metadata on each reading', async () => {
   const user = await createUser()
   const { body: loginBody } = await login(user.username)
-  const { body: blog } = await createBlog(loginBody.token, {
+  const { body: readBlog } = await createBlog(loginBody.token, {
     author: 'Reading List Author',
-    title: 'Reading List Blog',
+    title: 'Read Blog',
     year: 2024,
   })
-  const { body: readingList } = await createReadingList(blog.id, user.id)
+  const { body: unreadBlog } = await createBlog(loginBody.token, {
+    author: 'Reading List Author',
+    title: 'Unread Blog',
+    year: 2023,
+  })
+  const { body: readListItem } = await createReadingList(readBlog.id, user.id)
+  const { body: unreadListItem } = await createReadingList(
+    unreadBlog.id,
+    user.id
+  )
+  const updated = await updateReadingList(
+    readListItem.id,
+    true,
+    loginBody.token
+  )
+  assert.equal(updated.response.status, 200)
 
   const response = await request(`/api/users/${user.id}`)
   assert.equal(response.status, 200)
@@ -223,28 +238,53 @@ test('user detail includes reading-list metadata on each reading', async () => {
 
   assert.equal(userDetail.name, user.name)
   assert.equal(userDetail.username, user.username)
-  assert.equal(userDetail.readings.length, 1)
-  assert.deepEqual(
-    {
-      id: userDetail.readings[0].id,
-      url: userDetail.readings[0].url,
-      title: userDetail.readings[0].title,
-      author: userDetail.readings[0].author,
-      likes: userDetail.readings[0].likes,
-      year: userDetail.readings[0].year,
-    },
-    {
-      id: blog.id,
-      url: blog.url,
-      title: blog.title,
-      author: blog.author,
-      likes: blog.likes,
-      year: blog.year,
-    }
+  assert.equal(userDetail.blogs.length, 2)
+  assert.equal(userDetail.readings.length, 2)
+  const readEntry = userDetail.readings.find(
+    (reading) => reading.id === readBlog.id
   )
-  assert.deepEqual(userDetail.readings[0].readingList, {
-    id: readingList.id,
-    read: false,
+  const unreadEntry = userDetail.readings.find(
+    (reading) => reading.id === unreadBlog.id
+  )
+  assert.deepEqual(readEntry, {
+    id: readBlog.id,
+    url: readBlog.url,
+    title: readBlog.title,
+    author: readBlog.author,
+    likes: readBlog.likes,
+    year: readBlog.year,
+    readingList: { id: readListItem.id, read: true },
+  })
+  assert.deepEqual(unreadEntry, {
+    id: unreadBlog.id,
+    url: unreadBlog.url,
+    title: unreadBlog.title,
+    author: unreadBlog.author,
+    likes: unreadBlog.likes,
+    year: unreadBlog.year,
+    readingList: { id: unreadListItem.id, read: false },
+  })
+
+  const readResponse = await request(`/api/users/${user.id}?read=true`)
+  assert.equal(readResponse.status, 200)
+  const readUser = await readResponse.json()
+  assert.equal(readUser.readings.length, 1)
+  assert.equal(readUser.readings[0].id, readBlog.id)
+  assert.equal(readUser.readings[0].readingList.read, true)
+  assert.equal(readUser.blogs.length, 2)
+
+  const unreadResponse = await request(`/api/users/${user.id}?read=false`)
+  assert.equal(unreadResponse.status, 200)
+  const unreadUser = await unreadResponse.json()
+  assert.equal(unreadUser.readings.length, 1)
+  assert.equal(unreadUser.readings[0].id, unreadBlog.id)
+  assert.equal(unreadUser.readings[0].readingList.read, false)
+  assert.equal(unreadUser.blogs.length, 2)
+
+  const invalidRead = await request(`/api/users/${user.id}?read=maybe`)
+  assert.equal(invalidRead.status, 400)
+  assert.deepEqual(await invalidRead.json(), {
+    error: "read query parameter must be 'true' or 'false'",
   })
 })
 

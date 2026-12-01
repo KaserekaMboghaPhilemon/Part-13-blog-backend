@@ -28,6 +28,17 @@ usersRouter.post('/', async (req, res, next) => {
 })
 
 usersRouter.get('/:id', async (req, res, next) => {
+  const readQuery = req.query.read
+  if (
+    readQuery !== undefined &&
+    readQuery !== 'true' &&
+    readQuery !== 'false'
+  ) {
+    return res
+      .status(400)
+      .json({ error: "read query parameter must be 'true' or 'false'" })
+  }
+
   try {
     const user = await User.findByPk(req.params.id, {
       include: [
@@ -41,6 +52,9 @@ usersRouter.get('/:id', async (req, res, next) => {
           attributes: ['id', 'url', 'title', 'author', 'likes', 'year'],
           through: {
             attributes: ['id', 'read'],
+            ...(readQuery === undefined
+              ? {}
+              : { where: { read: readQuery === 'true' } }),
           },
         },
       ],
