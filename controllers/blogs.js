@@ -1,36 +1,9 @@
 const { Router } = require('express')
 const { Op } = require('sequelize')
-const jwt = require('jsonwebtoken')
 const { Blog, User } = require('../models')
-const { SECRET } = require('../util/config')
+const { tokenExtractor } = require('../util/middleware')
 
 const blogsRouter = Router()
-
-const tokenExtractor = (req, res, next) => {
-  const authorization = req.get('authorization')
-  if (!authorization || !authorization.toLowerCase().startsWith('bearer ')) {
-    return res.status(401).json({ error: 'token missing' })
-  }
-
-  const token = authorization.slice(7).trim()
-  if (!token) {
-    return res.status(401).json({ error: 'token missing' })
-  }
-
-  try {
-    const decodedToken = jwt.verify(token, SECRET)
-    if (!decodedToken.id || !decodedToken.username) {
-      return res.status(401).json({ error: 'token invalid' })
-    }
-    req.decodedToken = decodedToken
-    next()
-  } catch (error) {
-    if (error instanceof jwt.JsonWebTokenError) {
-      return res.status(401).json({ error: 'token invalid' })
-    }
-    next(error)
-  }
-}
 
 const blogFinder = async (req, res, next) => {
   const id = Number(req.params.id)

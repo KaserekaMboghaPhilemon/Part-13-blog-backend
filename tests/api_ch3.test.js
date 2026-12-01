@@ -69,6 +69,15 @@ const createReadingList = async (blogId, userId) => {
   return { response, body: await response.json() }
 }
 
+const updateReadingList = async (id, read, token) => {
+  const response = await request(`/api/readinglists/${id}`, {
+    method: 'PUT',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: JSON.stringify({ read }),
+  })
+  return { response, body: await response.json() }
+}
+
 beforeEach(resetDatabase)
 after(resetDatabase)
 
@@ -237,6 +246,89 @@ test('user detail includes reading-list metadata on each reading', async () => {
     id: readingList.id,
     read: false,
   })
+})
+
+test('reading-list owner can mark an item as read', async () => {
+  const user = await createUser()
+  const { body: loginBody } = await login(user.username)
+  const { body: blog } = await createBlog(loginBody.token)
+  const { body: readingList } = await createReadingList(blog.id, user.id)
+
+  const updated = await updateReadingList(
+    readingList.id,
+    true,
+    loginBody.token
+  )
+  assert.equal(updated.response.status, 200)
+  assert.equal(updated.body.read, true)
+
+  const userResponse = await request(`/api/users/${user.id}`)
+  assert.equal(userResponse.status, 200)
+  const userDetail = await userResponse.json()
+  assert.equal(userDetail.readings[0].readingList.read, true)
+})
+
+test('reading-list updates enforce authentication, ownership, id, and read type', async () => {
+  const owner = await createUser('Reading List Owner')
+  const otherUser = await createUser('Other Reading List User')
+  const { body: ownerLogin } = await login(owner.username)
+  const { body: otherLogin } = await login(otherUser.username)
+  const { body: blog } = await createBlog(ownerLogin.token)
+  const { body: readingList } = await createReadingList(blog.id, owner.id)
+
+  const cases = [
+    {
+      id: readingList.id,
+      read: true,
+      status: 401,
+      error: 'token missing',
+    },
+    {
+      id: readingList.id,
+      read: true,
+      token: 'invalid-token',
+      status: 401,
+      error: 'token invalid',
+    },
+    {
+      id: 'not-an-id',
+      read: true,
+      token: ownerLogin.token,
+      status: 400,
+      error: 'invalid reading list id',
+    },
+    {
+      id: 999999,
+      read: true,
+      token: ownerLogin.token,
+      status: 404,
+      error: 'reading list item not found',
+    },
+    {
+      id: readingList.id,
+      read: 'true',
+      token: ownerLogin.token,
+      status: 400,
+      error: 'read must be a boolean',
+    },
+    {
+      id: readingList.id,
+      read: true,
+      token: otherLogin.token,
+      status: 401,
+      error: 'not authorized to update this reading list item',
+    },
+  ]
+
+  for (const testCase of cases) {
+    const result = await updateReadingList(
+      testCase.id,
+      testCase.read,
+      testCase.token
+    )
+    assert.equal(result.response.status, testCase.status)
+    assert.equal(result.body.error, testCase.error)
+  }
 })
 
 test('authors endpoint aggregates article counts and likes', async () => {
