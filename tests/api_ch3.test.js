@@ -1,0 +1,169 @@
+const assert = require('node:assert/strict')
+const { after, beforeEach, test } = require('node:test')
+
+const baseUrl = process.env.TEST_API_URL || 'http://127.0.0.1:3001'
+
+const request = (path, options = {}) =>
+  fetch(`${baseUrl}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+const sendJson = (method, body) =>
+  request('/api/reset', {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+
+const resetDatabase = async () => {
+  const response = await sendJson('POST')
+  assert.equal(response.status, 204)
+}
+
+const createUser = async (name = 'Checkup User') => {
+  const response = await request('/api/users', {
+    method: 'POST',
+    body: JSON.stringify({
+      name,
+      username: `${name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')}@example.test`,
+      password: 'secret',
+    }),
+  })
+  assert.equal(response.status, 201)
+  return response.json()
+}
+
+const login = async (username) => {
+  const response = await request('/api/login', {
+    method: 'POST',
+    body: JSON.stringify({ username, password: 'secret' }),
+  })
+  return { response, body: await response.json() }
+}
+
+const createBlog = async (token, values = {}) => {
+  const response = await request('/api/blogs', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      author: 'Checkup Author',
+      title: 'Checkup blog',
+      url: 'https://example.test/checkup',
+      ...values,
+    }),
+  })
+  return { response, body: await response.json() }
+}
+
+beforeEach(resetDatabase)
+after(resetDatabase)
+
+test('root endpoint responds with HTTP 200', async () => {
+  const response = await request('/')
+  assert.equal(response.status, 200)
+  assert.equal(await response.text(), 'OK')
+})
+
+test('blogs endpoint returns an array', async () => {
+  const response = await request('/api/blogs')
+  assert.equal(response.status, 200)
+  assert.ok(Array.isArray(await response.json()))
+})
+
+test('users can log in and invalid credentials are rejected', async () => {
+  const user = await createUser()
+  const validLogin = await login(user.username)
+  assert.equal(validLogin.response.status, 200)
+  assert.equal(typeof validLogin.body.token, 'string')
+  assert.equal(validLogin.body.username, user.username)
+
+  const invalidLogin = await request('/api/login', {
+    method: 'POST',
+    body: JSON.stringify({ username: user.username, password: 'invalid' }),
+  })
+  assert.equal(invalidLogin.status, 401)
+})
+
+test('blog creation requires a token and associates its user', async () => {
+  const user = await createUser()
+  const unauthenticated = await request('/api/blogs', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'No token', url: 'https://example.test/no-token' }),
+  })
+  assert.equal(unauthenticated.status, 401)
+
+  const { body: loginBody } = await login(user.username)
+  const created = await createBlog(loginBody.token)
+  assert.equal(created.response.status, 201)
+  assert.equal(created.body.userId, user.id)
+})
+
+test('blog likes update is persisted and searchable', async () => {
+  const user = await createUser()
+  const { body: loginBody } = await login(user.username)
+  const { body: blog } = await createBlog(loginBody.token, {
+    title: 'Case-insensitive Search Check',
+    likes: 0,
+  })
+
+  const update = await request(`/api/blogs/${blog.id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ likes: 4 }),
+  })
+  assert.equal(update.status, 200)
+  assert.equal((await update.json()).likes, 4)
+
+  const search = await request('/api/blogs?search=search%20check')
+  assert.equal(search.status, 200)
+  const found = await search.json()
+  assert.equal(found.length, 1)
+  assert.equal(found[0].likes, 4)
+})
+
+test('user listing includes owned blogs', async () => {
+  const user = await createUser()
+  const { body: loginBody } = await login(user.username)
+  await createBlog(loginBody.token)
+
+  const response = await request('/api/users')
+  assert.equal(response.status, 200)
+  const users = await response.json()
+  assert.equal(users.length, 1)
+  assert.equal(users[0].blogs.length, 1)
+})
+
+test('authors endpoint aggregates article counts and likes', async () => {
+  const user = await createUser()
+  const { body: loginBody } = await login(user.username)
+  await createBlog(loginBody.token, { author: 'First Author', likes: 2 })
+  await createBlog(loginBody.token, { author: 'First Author', likes: 3 })
+  await createBlog(loginBody.token, { author: 'Second Author', likes: 1 })
+
+  const response = await request('/api/authors')
+  assert.equal(response.status, 200)
+  const authors = await response.json()
+  assert.deepEqual(authors[0], { author: 'First Author', articles: 2, likes: 5 })
+  assert.ok(authors[0].likes >= authors[1].likes)
+})
+
+test('reset empties both blogs and users', async () => {
+  const user = await createUser()
+  const { body: loginBody } = await login(user.username)
+  await createBlog(loginBody.token)
+
+  const reset = await sendJson('POST')
+  assert.equal(reset.status, 204)
+
+  const [blogs, users] = await Promise.all([
+    request('/api/blogs').then((response) => response.json()),
+    request('/api/users').then((response) => response.json()),
+  ])
+  assert.deepEqual(blogs, [])
+  assert.deepEqual(users, [])
+})

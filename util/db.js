@@ -1,7 +1,14 @@
 const { Sequelize } = require('sequelize')
 const { DATABASE_URL } = require('./config')
 
-const sequelize = new Sequelize(DATABASE_URL, {
+const databaseUrl =
+  process.env.TESTING === 'true'
+    ? process.env.TEST_DATABASE_URL === undefined
+      ? DATABASE_URL
+      : process.env.TEST_DATABASE_URL
+    : DATABASE_URL
+
+const sequelize = new Sequelize(databaseUrl, {
   dialect: 'postgres',
   dialectOptions: {
     ssl: false,
