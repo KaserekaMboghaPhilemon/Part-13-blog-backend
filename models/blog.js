@@ -25,12 +25,32 @@ Blog.init(
       type: DataTypes.INTEGER,
       defaultValue: 0,
     },
+    year: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      validate: {
+        validYear(value) {
+          if (
+            value !== null &&
+            value !== undefined &&
+            (!Number.isInteger(value) ||
+              value < 1991 ||
+              value > new Date().getFullYear())
+          ) {
+            throw new Error(
+              `year must be an integer between 1991 and ${new Date().getFullYear()}`
+            )
+          }
+        },
+      },
+    },
   },
   {
     sequelize,
     underscored: true,
-    timestamps: false,
+    timestamps: true,
     modelName: 'blog',
+    tableName: 'blogs',
   }
 )
 

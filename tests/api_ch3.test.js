@@ -104,6 +104,29 @@ test('blog creation requires a token and associates its user', async () => {
   assert.equal(created.body.userId, user.id)
 })
 
+test('blog years are validated and timestamps are returned', async () => {
+  const user = await createUser()
+  const { body: loginBody } = await login(user.username)
+  const currentYear = new Date().getFullYear()
+  const valid = await createBlog(loginBody.token, { year: currentYear })
+
+  assert.equal(valid.response.status, 201)
+  assert.equal(valid.body.year, currentYear)
+  assert.ok(valid.body.createdAt)
+  assert.ok(valid.body.updatedAt)
+
+  const invalidYears = [1990, currentYear + 1, 2020.5, 'not-a-year']
+  for (const year of invalidYears) {
+    const invalid = await createBlog(loginBody.token, { year })
+    assert.equal(invalid.response.status, 400)
+    assert.ok(
+      invalid.body.error.some((message) =>
+        message.includes('year must be an integer between 1991 and')
+      )
+    )
+  }
+})
+
 test('blog likes update is persisted and searchable', async () => {
   const user = await createUser()
   const { body: loginBody } = await login(user.username)
