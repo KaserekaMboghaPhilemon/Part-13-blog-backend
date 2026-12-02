@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node index.js",
     "start:test": "cross-env TESTING=true node index.js",
-    "test": "cross-env TESTING=true node --test --test-concurrency=1 tests/api_ch3.test.js",
+    "test": "cross-env TESTING=true node --test --test-concurrency=1",
     "cli": "node cli.js"
   },
   "dependencies": {

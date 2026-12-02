@@ -7,9 +7,9 @@ const resetRouter = Router()
 resetRouter.post('/', async (req, res, next) => {
   try {
     await sequelize.transaction(async (transaction) => {
-      await Blog.destroy({ where: {}, transaction })
-      await ReadingList.destroy({ where: {}, transaction })
       await Session.destroy({ where: {}, transaction })
+      await ReadingList.destroy({ where: {}, transaction })
+      await Blog.destroy({ where: {}, transaction })
       await User.destroy({ where: {}, transaction })
     })
     res.status(204).end()

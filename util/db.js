@@ -10,6 +10,7 @@ const databaseUrl =
 
 const sequelize = new Sequelize(databaseUrl, {
   dialect: 'postgres',
+  logging: process.env.TESTING === 'true' ? false : console.log,
   dialectOptions: {
     ssl: false,
   },

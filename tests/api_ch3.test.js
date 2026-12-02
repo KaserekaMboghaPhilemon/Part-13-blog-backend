@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { after, beforeEach, test } = require('node:test')
-const { Session, User } = require('../models')
+const { ReadingList, Session, User } = require('../models')
 const { sequelize } = require('../util/db')
 
 const baseUrl = process.env.TEST_API_URL || 'http://127.0.0.1:3001'
@@ -451,4 +451,6 @@ test('reset empties both blogs and users', async () => {
   ])
   assert.deepEqual(blogs, [])
   assert.deepEqual(users, [])
+  assert.equal(await ReadingList.count(), 0)
+  assert.equal(await Session.count(), 0)
 })
