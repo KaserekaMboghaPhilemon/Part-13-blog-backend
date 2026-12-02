@@ -1,7 +1,8 @@
 const jwt = require('jsonwebtoken')
 const { SECRET } = require('./config')
+const { Session, User } = require('../models')
 
-const tokenExtractor = (req, res, next) => {
+const tokenExtractor = async (req, res, next) => {
   const authorization = req.get('authorization')
   if (!authorization || !authorization.toLowerCase().startsWith('bearer ')) {
     return res.status(401).json({ error: 'token missing' })
@@ -17,7 +18,22 @@ const tokenExtractor = (req, res, next) => {
     if (!decodedToken.id || !decodedToken.username) {
       return res.status(401).json({ error: 'token invalid' })
     }
+
+    const [session, user] = await Promise.all([
+      Session.findOne({
+        where: { token, userId: decodedToken.id },
+      }),
+      User.findByPk(decodedToken.id),
+    ])
+    if (!session || !user || user.disabled) {
+      return res
+        .status(401)
+        .json({ error: 'session invalid or user disabled' })
+    }
+
     req.decodedToken = decodedToken
+    req.token = token
+    req.user = user
     next()
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError) {

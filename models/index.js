@@ -3,10 +3,13 @@ const { Umzug, SequelizeStorage } = require('umzug')
 const Blog = require('./blog')
 const User = require('./user')
 const ReadingList = require('./readingList')
+const Session = require('./session')
 const { sequelize } = require('../util/db')
 
 User.hasMany(Blog)
 Blog.belongsTo(User)
+User.hasMany(Session, { onDelete: 'CASCADE' })
+Session.belongsTo(User)
 User.belongsToMany(Blog, {
   through: ReadingList,
   as: 'readings',
@@ -33,5 +36,6 @@ module.exports = {
   Blog,
   User,
   ReadingList,
+  Session,
   runMigrations: () => umzug.up(),
 }

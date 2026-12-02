@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict')
 const { after, beforeEach, test } = require('node:test')
+const { Session, User } = require('../models')
+const { sequelize } = require('../util/db')
 
 const baseUrl = process.env.TEST_API_URL || 'http://127.0.0.1:3001'
 
@@ -79,7 +81,13 @@ const updateReadingList = async (id, read, token) => {
 }
 
 beforeEach(resetDatabase)
-after(resetDatabase)
+after(async () => {
+  try {
+    await resetDatabase()
+  } finally {
+    await sequelize.close()
+  }
+})
 
 test('root endpoint responds with HTTP 200', async () => {
   const response = await request('/')
@@ -99,6 +107,10 @@ test('users can log in and invalid credentials are rejected', async () => {
   assert.equal(validLogin.response.status, 200)
   assert.equal(typeof validLogin.body.token, 'string')
   assert.equal(validLogin.body.username, user.username)
+  const session = await Session.findOne({
+    where: { token: validLogin.body.token, userId: user.id },
+  })
+  assert.ok(session)
 
   const invalidLogin = await request('/api/login', {
     method: 'POST',
@@ -119,6 +131,46 @@ test('blog creation requires a token and associates its user', async () => {
   const created = await createBlog(loginBody.token)
   assert.equal(created.response.status, 201)
   assert.equal(created.body.userId, user.id)
+})
+
+test('logout removes the session and invalidates the token', async () => {
+  const user = await createUser()
+  const { body: loginBody } = await login(user.username)
+  const { token } = loginBody
+  const session = await Session.findOne({ where: { token } })
+  assert.ok(session)
+
+  const protectedBlog = await createBlog(token)
+  assert.equal(protectedBlog.response.status, 201)
+
+  const logout = await request('/api/logout', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  assert.equal(logout.status, 204)
+  assert.equal(await Session.findOne({ where: { token } }), null)
+
+  const rejected = await createBlog(token)
+  assert.equal(rejected.response.status, 401)
+  assert.equal(rejected.body.error, 'session invalid or user disabled')
+})
+
+test('disabled users cannot log in or use existing tokens', async () => {
+  const user = await createUser()
+  const { body: loginBody } = await login(user.username)
+
+  await User.update({ disabled: true }, { where: { id: user.id } })
+
+  const protectedBlog = await createBlog(loginBody.token)
+  assert.equal(protectedBlog.response.status, 401)
+  assert.equal(
+    protectedBlog.body.error,
+    'session invalid or user disabled'
+  )
+
+  const newLogin = await login(user.username)
+  assert.equal(newLogin.response.status, 401)
+  assert.equal(newLogin.body.error, 'account disabled')
 })
 
 test('blog years are validated and timestamps are returned', async () => {
